@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2027 日本 10 天 9 晚交互式旅行规划图</title>
+  <link rel="stylesheet" href="assets/leaflet.css" />
+  <script src="assets/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #FAF8F5;
+      --surface: #FFFFFF;
+      --surface-soft: #F3EFEA;
+      --text: #1E242B;
+      --muted: #646E78;
+      --border: #E8E2D9;
+      --tokyo: #E04F33;
+      --fuji: #2563EB;
+      --kyoto: #2D7A57;
+      --nara: #D97706;
+      --osaka: #7C3AED;
+      --accent: #1B365D;
+      --shadow: 0 4px 20px rgba(27, 54, 93, 0.07);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    /* App Layout */
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #E04F33, #1B365D);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(224, 79, 51, 0.25);
+    }
+    .brand-text h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .brand-text p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .nav-modes {
+      display: flex;
+      background: var(--surface-soft);
+      padding: 3px;
+      border-radius: 10px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .nav-btn.active {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    /* Main Workspace */
+    .workspace {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Left Panel */
+    .sidebar {
+      width: 440px;
+      max-width: 46vw;
+      background: var(--bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex-shrink: 0;
+    }
+
+    /* Day Strip */
+    .day-strip {
+      display: flex;
+      gap: 6px;
+      padding: 10px 14px;
+      overflow-x: auto;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      scrollbar-width: none;
+    }
+    .day-strip::-webkit-scrollbar { display: none; }
+
+    .day-pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 6px 11px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 58px;
+      transition: all 0.18s ease;
+      flex-shrink: 0;
+    }
+    .day-pill .d-num {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .day-pill .d-sub {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .day-pill .d-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      margin-top: 4px;
+    }
+    .day-pill:hover { border-color: #C7BEB2; transform: translateY(-1px); }
+    .day-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 3px 10px rgba(27, 54, 93, 0.2);
+    }
+    .day-pill.active .d-num,
+    .day-pill.active .d-sub { color: #fff; }
+    .day-pill.active .d-dot { background: #FFD166 !important; }
+
+    /* Panel Scroll Area */
+    .panel-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      scroll-behavior: smooth;
+    }
+
+    /* Day Hero Card */
+    .day-hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .day-hero::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 5px;
+      background: var(--day-color, var(--accent));
+    }
+    .day-hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .day-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: #fff;
+      background: var(--day-color, var(--accent));
+      margin-bottom: 6px;
+    }
+    .day-hero h2 {
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+    .day-hero .summary {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.55;
+    }
+    .transport-banner {
+      margin-top: 10px;
+      background: var(--surface-soft);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--text);
+    }
+    .transport-banner strong { color: var(--accent); }
+
+    /* Timeline Cards */
+    .timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .poi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .poi-card:hover {
+      border-color: #C7BEB2;
+      box-shadow: var(--shadow);
+      transform: translateY(-1px);
+    }
+    .poi-card.active {
+      border-color: var(--day-color, var(--accent));
+      box-shadow: 0 0 0 2px rgba(27, 54, 93, 0.12);
+      background: #FFFDFB;
+    }
+    .poi-index {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--day-color, var(--accent));
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .poi-body { flex: 1; min-width: 0; }
+    .poi-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .poi-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .poi-time {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface-soft);
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .poi-desc {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 5px;
+      line-height: 1.55;
+    }
+    .poi-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .gmaps-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: none;
+      background: #EEF2F7;
+      padding: 4px 9px;
+      border-radius: 7px;
+      transition: background 0.15s;
+    }
+    .gmaps-link:hover { background: #DCE5F0; }
+    .poi-badge {
+      font-size: 11px;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: #FEF3C7;
+      color: #92400E;
+      font-weight: 600;
+    }
+
+    /* Food Section & Swap Button */
+    .swap-btn {
+      margin-top: 10px;
+      width: 100%;
+      border: 1.5px dashed var(--fuji);
+      background: #EFF6FF;
+      color: #1D4ED8;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.16s ease;
+    }
+    .swap-btn:hover { background: #DBEAFE; }
+
+    .food-section {
+      margin-top: 14px;
+      background: #FFFBF5;
+      border: 1px solid #F3E4CE;
+      border-radius: var(--radius);
+      padding: 13px 14px;
+    }
+    .food-section h4 {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #9A3412;
+      margin-bottom: 9px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .food-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px dashed #EFE0CC;
+    }
+    .food-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .food-info strong { font-size: 13px; color: var(--text); display: block; }
+    .food-info span { font-size: 11.5px; color: var(--muted); }
+
+    /* Toolbox: Currency Converter & JP Cards */
+    .calc-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .calc-field label {
+      display: block;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    .calc-field input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      background: #FAF8F5;
+      outline: none;
+    }
+    .calc-field input:focus { border-color: var(--accent); background: #fff; }
+    .preset-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .preset-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .preset-btn:hover { background: #E5DFD7; }
+    .rate-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+    }
+    .rate-row input {
+      width: 72px;
+      padding: 4px 6px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .jp-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 13px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .jp-card:last-child { margin-bottom: 0; }
+    .jp-card:hover { background: #ECE6DE; transform: translateY(-1px); }
+    .jp-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .jp-card-jp { font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.45; }
+    .jp-card-zh { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+
+    /* Giant Japanese Card Modal */
+    .jp-modal-box {
+      background: #fff;
+      border-radius: 20px;
+      max-width: 560px;
+      width: 100%;
+      padding: 28px 24px;
+      text-align: center;
+      position: relative;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    }
+    .jp-modal-tag {
+      display: inline-block;
+      background: #EEF2F7;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+    .jp-modal-text {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.5;
+      margin-bottom: 14px;
+      word-break: break-word;
+    }
+    .jp-modal-sub {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    /* Spot Photo Thumbnail & Lightbox */
+    .poi-thumb {
+      width: 100%;
+      height: 132px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin-top: 9px;
+      display: block;
+      cursor: zoom-in;
+      border: 1px solid rgba(0,0,0,0.06);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+    .poi-thumb:hover { opacity: 0.94; transform: scale(1.01); }
+
+    .popup-img {
+      width: 100%;
+      height: 120px;
+      object-fit: cover;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      display: block;
+      cursor: zoom-in;
+    }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(6px);
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox-card {
+      background: #fff;
+      border-radius: 16px;
+      max-width: 640px;
+      width: 100%;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.4);
+      position: relative;
+    }
+    .lightbox-card img {
+      width: 100%;
+      max-height: 62vh;
+      object-fit: cover;
+      display: block;
+      background: #111;
+    }
+    .lightbox-info {
+      padding: 14px 18px;
+    }
+    .lightbox-info h4 { font-size: 16px; margin-bottom: 4px; color: var(--text); }
+    .lightbox-info p { font-size: 13px; color: var(--muted); line-height: 1.55; }
+    .lightbox-close {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(0,0,0,0.58);
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    /* Info / Overview / Checklist Sections */
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+    .section-card h3 {
+      font-size: 14.5px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 7px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 12.5px;
+      gap: 10px;
+    }
+    .kv-row:last-child { border-bottom: none; }
+    .kv-label { color: var(--muted); flex-shrink: 0; }
+    .kv-val { font-weight: 600; text-align: right; }
+
+    .flight-box {
+      background: var(--surface-soft);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+    .flight-box:last-child { margin-bottom: 0; }
+    .flight-route {
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 13px;
+    }
+
+    /* Checklist */
+    .progress-wrap {
+      background: var(--surface-soft);
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0 4px;
+    }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #2D7A57, #38A169);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 8px 0;
+      border-bottom: 1px solid #F1ECE6;
+      cursor: pointer;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .check-item:last-child { border-bottom: none; }
+    .check-item input {
+      margin-top: 3px;
+      width: 16px;
+      height: 16px;
+      accent-color: var(--kyoto);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .check-item.done span {
+      text-decoration: line-through;
+      color: #9CA3AF;
+    }
+
+    /* Right Map Container */
+    .map-wrap {
+      flex: 1;
+      position: relative;
+      min-width: 0;
+      background: #E9EEF2;
+    }
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* Floating Map Controls */
+    .map-float-top {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 500;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .map-btn {
+      border: 1px solid rgba(0,0,0,0.08);
+      background: rgba(255,255,255,0.94);
+      backdrop-filter: blur(8px);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.16s ease;
+    }
+    .map-btn:hover { background: #fff; transform: translateY(-1px); }
+    .map-btn.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .map-btn.primary:hover { background: #26487A; }
+
+    .map-legend {
+      position: absolute;
+      bottom: 20px;
+      right: 14px;
+      z-index: 500;
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(0,0,0,0.08);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      font-weight: 600;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+    }
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+    .leg-dot { width: 9px; height: 9px; border-radius: 50%; }
+
+    /* Custom Leaflet Marker */
+    .custom-pin {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2.5px solid #fff;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.28);
+      transition: transform 0.18s ease;
+    }
+    .custom-pin.active-pin {
+      transform: scale(1.28);
+      box-shadow: 0 0 0 4px rgba(27, 54, 93, 0.25), 0 4px 14px rgba(0,0,0,0.35);
+    }
+    .anim-marker {
+      font-size: 24px;
+      filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));
+    }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px !important;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.16) !important;
+    }
+    .popup-box {
+      min-width: 190px;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    }
+    .popup-box h4 { font-size: 14px; margin-bottom: 4px; color: var(--text); }
+    .popup-box p { font-size: 12px; color: var(--muted); line-height: 1.45; margin-bottom: 8px; }
+    .popup-box a {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff !important;
+      text-decoration: none;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+    }
+
+    /* Mobile Responsive */
+    .mobile-map-toggle { display: none; }
+    @media (max-width: 820px) {
+      .topbar { padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
+      .brand-badge { width: 30px; height: 30px; font-size: 15px; border-radius: 8px; }
+      .brand-text h1 { font-size: 14px; }
+      .brand-text p { display: none; }
+      .nav-modes { width: 100%; justify-content: space-between; }
+      .nav-btn { flex: 1; text-align: center; padding: 6px 4px; font-size: 11.5px; }
+      .workspace { flex-direction: column-reverse; }
+      .map-wrap { height: 36vh; flex: none; border-bottom: 1px solid var(--border); transition: height 0.22s ease; }
+      .map-wrap.mobile-hidden { height: 0 !important; border-bottom: none; overflow: hidden; }
+      .sidebar { width: 100%; max-width: 100%; flex: 1; border-right: none; }
+      .panel-content { padding: 12px 12px calc(18px + env(safe-area-inset-bottom)); }
+      .map-legend { display: none; }
+      .map-float-top { top: 8px; right: 8px; gap: 6px; }
+      .map-btn { padding: 6px 9px; font-size: 11.5px; }
+      .mobile-map-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border: 1px solid var(--border);
+        background: var(--surface-soft);
+        color: var(--accent);
+        padding: 5px 9px;
+        border-radius: 8px;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      .jp-modal-text { font-size: 21px; }
+      .calc-field input { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">🗾</div>
+        <div class="brand-text">
+          <h1>日本 10 天 9 晚交互旅行地图</h1>
+          <p>2027.02.05 – 02.14 · 东京 3 晚 → 京都 4 晚 → 大阪 2 晚</p>
+        </div>
+      </div>
+      <button class="mobile-map-toggle" id="btnToggleMap">🗺️ 收起地图</button>
+      <div class="nav-modes">
+        <button class="nav-btn active" data-mode="itinerary">🗺️ 行程</button>
+        <button class="nav-btn" data-mode="logistics">✈️ 航班住宿</button>
+        <button class="nav-btn" data-mode="checklist">✅ 清单</button>
+        <button class="nav-btn" data-mode="toolbox">🧰 工具箱</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left Sidebar -->
+      <aside class="sidebar">
+        <div class="day-strip" id="dayStrip"></div>
+        <div class="panel-content" id="panelContent"></div>
+      </aside>
+
+      <!-- Right Map -->
+      <main class="map-wrap">
+        <div id="map"></div>
+        <div class="map-float-top">
+          <button class="map-btn primary" id="btnPlayRoute">▶ 播放 10 日路线动画</button>
+          <button class="map-btn" id="btnFitBounds">🎯 居中视角</button>
+        </div>
+        <div class="map-legend">
+          <span class="leg-item"><span class="leg-dot" style="background:var(--tokyo)"></span>东京</span>
+          <span class="leg-item"><span class="leg-dot" style="background:var(--fuji)"></span>富士山</span>
+          <span class="leg-item"><span class="leg-dot" style="background:var(--kyoto)"></span>京都</span>
+          <span class="leg-item"><span class="leg-dot" style="background:var(--nara)"></span>奈良</span>
+          <span class="leg-item"><span class="leg-dot" style="background:var(--osaka)"></span>大阪</span>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Photo Lightbox Modal -->
+  <div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
+    <div class="lightbox-card" onclick="event.stopPropagation()">
+      <button class="lightbox-close" onclick="closeLightbox()">×</button>
+      <img id="lbImg" src="" alt="" />
+      <div class="lightbox-info">
+        <h4 id="lbTitle"></h4>
+        <p id="lbDesc"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Giant Japanese Phrase Card Modal -->
+  <div class="lightbox" id="jpModal" onclick="closeJpModal(event)">
+    <div class="jp-modal-box" onclick="event.stopPropagation()">
+      <button class="lightbox-close" onclick="closeJpModal()">×</button>
+      <div class="jp-modal-tag" id="jpModalTag"></div>
+      <div class="jp-modal-text" id="jpModalJp"></div>
+      <div class="jp-modal-sub" id="jpModalZh"></div>
+    </div>
+  </div>
+
+  <script>
+    // ===================== 行程核心数据 =====================
+    const CITY_COLORS = {
+      tokyo: "#E04F33",
+      fuji: "#2563EB",
+      kyoto: "#2D7A57",
+      nara: "#D97706",
+      osaka: "#7C3AED",
+      all: "#1B365D"
+    };
+
+    const DAYS = [
+      {
+        id: "overview",
+        short: "全景",
+        date: "10天",
+        city: "all",
+        cityName: "广州 ↔ 首尔 ↔ 日本全景",
+        title: "2027 广州出发 · 日本 10 天 9 晚完整闭环路线",
+        summary: "广州白云T2出发，首尔仁川T2联程中转，东京进、大阪出，不走回头路！精简都市购物，把最舒服的节奏留给富士山与京都古都慢游。",
+        transport: "<strong>完整闭环：</strong>广州白云T2 ✈️ 首尔仁川T2 ✈️ 东京成田T1 → 河口湖往返 → 新干线至京都 → 奈良往返 → JR至大阪 → 关西T1 ✈️ 首尔仁川T2 ✈️ 广州白云T2。",
+        spots: [
+          { name: "广州白云国际机场 T2（出发）", time: "2/5 12:20 起飞", lat: 23.3959, lng: 113.2988, type: "🛫", badge: "KE866", flightToNext: true, img: "images/baiyun.jpg", desc: "大韩航空联程航班出发，值机时确认行李直挂东京成田T1。", q: "Guangzhou Baiyun International Airport Terminal 2" },
+          { name: "首尔仁川国际机场 T2（去程中转）", time: "2/5 16:35–18:00", lat: 37.4680, lng: 126.4342, type: "✈️", badge: "中转1h25m", flightToNext: true, img: "images/incheon.jpg", desc: "同楼联程免过境签，时间紧凑，下机直接走 Transfer 转机安检口登机 KE717。", q: "Incheon International Airport Terminal 2" },
+          { name: "东京成田国际机场 T1", time: "2/5 20:20 落地", lat: 35.7647, lng: 140.3863, type: "🛬", badge: "入境日本", img: "images/narita.jpg", desc: "乘京成 Skyliner 赴日暮里换 JR 到秋叶原，约 22:45 入住酒店。", q: "Narita International Airport Terminal 1" },
+          { name: "东京 · 秋叶原华盛顿酒店", time: "2/5–2/8 (3晚)", lat: 35.6976, lng: 139.7745, type: "🏨", badge: "东京据点", img: "images/akihabara.png", desc: "JR 秋叶原站中央改札口步行 1 分钟，去浅草/东京站/河口湖大巴都超顺。", q: "Akihabara Washington Hotel Tokyo" },
+          { name: "富士山 · 河口湖", time: "2/6 (可与2/7互换)", lat: 35.5037, lng: 138.7719, type: "🗻", badge: "晴天限定", img: "images/kawaguchiko.jpg", desc: "秋叶原直达大巴或新宿乘富士回游号往返，打卡天上山公园与大石公园。", q: "Kawaguchiko Station Japan" },
+          { name: "京都 · 四条乌丸大和鲁内酒店", time: "2/8–2/12 (4晚)", lat: 35.0018, lng: 135.7595, type: "🏨", badge: "京都据点", img: "images/kiyomizu.jpg", desc: "2/8 乘东海道新干线希望号赴京都，4 晚深度慢游清水寺/岚山/金阁寺/奈良。", q: "Daiwa Roynet Hotel Kyoto Shijo Karasuma" },
+          { name: "奈良公园 · 东大寺", time: "2/10 一日游", lat: 34.6851, lng: 135.8430, type: "🦌", badge: "近铁45分", img: "images/narapark.jpg", desc: "京都站坐近铁直达近铁奈良站，出站即奈良公园，串联春日大社与伏见稻荷。", q: "Nara Park Japan" },
+          { name: "大阪 · 梅田埃尔森特酒店", time: "2/12–2/14 (2晚)", lat: 34.7001, lng: 135.5023, type: "🏨", badge: "带大浴场", img: "images/dotonbori.jpg", desc: "京都坐 JR 新快速 30 分钟直达大阪站，逛大阪城/道顿堀 + 2/13 全天环球影城。", q: "Hotel Elcient Osaka Umeda" },
+          { name: "大阪关西国际机场 T1", time: "2/14 11:55 起飞", lat: 34.4320, lng: 135.2304, type: "🛫", badge: "KE724", flightToNext: true, img: "images/kansai.jpg", desc: "07:00 从梅田乘 JR Haruka 或机场大巴赴关西T1，预留充足时间办理退税与值机。", q: "Kansai International Airport Terminal 1" },
+          { name: "首尔仁川国际机场 T2（返程中转）", time: "2/14 14:00–21:00", lat: 37.3680, lng: 126.4342, type: "✈️", badge: "中转7h", flightToNext: true, img: "images/incheon.jpg", desc: "免签在 T2 隔离区逛免税店、吃韩餐，4 楼有免费躺椅休息区和淋浴间。", q: "Incheon International Airport Terminal 2" },
+          { name: "广州白云国际机场 T2（回家）", time: "2/15 00:05 落地", lat: 23.2959, lng: 113.2988, type: "🏠", badge: "KE869", img: "images/baiyun.jpg", desc: "圆满返程！凌晨抵达地铁已停运，提前安排好网约车或接机。", q: "Guangzhou Baiyun International Airport Terminal 2" }
+        ]
+      },
+      {
+        id: 1,
+        short: "D1",
+        date: "2/5",
+        city: "tokyo",
+        cityName: "广州 → 东京",
+        title: "广州白云T2 → 首尔仁川T2 → 东京成田T1 → 入住",
+        summary: "大韩航空联程出发！仁川T2中转仅 1h25m 下机直奔转机口，20:20 落地成田后乘 Skyliner 进城休息。",
+        transport: "<strong>全程接驳：</strong>KE866（12:20 广州T2 → 16:35 仁川T2）→ KE717（18:00 仁川T2 → 20:20 成田T1）→ 京成 Skyliner 至日暮里（36分）→ JR 至秋叶原站步行 1 分钟。",
+        spots: [
+          { name: "广州白云国际机场 T2", time: "12:20 起飞", lat: 23.3959, lng: 113.2988, type: "🛫", badge: "KE866", flightToNext: true, img: "images/baiyun.jpg", desc: "建议提前 3 小时到达值机，确认联程行李直挂东京成田T1，备好取卡针在飞机上换日本流量卡。", q: "Guangzhou Baiyun International Airport Terminal 2" },
+          { name: "首尔仁川国际机场 T2", time: "16:35–18:00", lat: 37.4680, lng: 126.4342, type: "✈️", badge: "中转1h25m", flightToNext: true, img: "images/incheon.jpg", desc: "时间较紧凑，下机不要逛店，顺着 Transfer（国际转机）指示过中转安检直奔 KE717 登机口。", q: "Incheon International Airport Terminal 2" },
+          { name: "东京成田国际机场 T1", time: "20:20 落地", lat: 35.7647, lng: 140.3863, type: "🛬", badge: "KE717", img: "images/narita.jpg", desc: "出示 Visit Japan Web 二维码过关（彩印出签页+护照页备用）。预计 21:20–21:40 出关，直接买京成 Skyliner 最稳。", q: "Narita International Airport Terminal 1" },
+          { name: "秋叶原华盛顿酒店", time: "约 22:45 入住", lat: 35.6976, lng: 139.7745, type: "🏨", badge: "24h前台", img: "images/akihabara.png", desc: "提前发消息报备 23:00 左右晚到。入住后去楼下便利店买夜宵与次日早餐，早点休息。", q: "Akihabara Washington Hotel Tokyo" }
+        ]
+      },
+      {
+        id: 2,
+        short: "D2",
+        date: "2/6",
+        city: "fuji",
+        cityName: "富士山 · 河口湖",
+        title: "富士山河口湖一日游（看天气可与D3互换）",
+        summary: "出发前在 tenki.jp 查富士河口湖町天气、fuji-san.info 查能见度，挑大晴天出发！",
+        transport: "<strong>往返二选一：</strong>① <strong>秋叶原直达高速大巴</strong>（japanbusonline.com 提前7天买，先搜到达站“河口湖”，8点前去/18点左右回）；② <strong>JR 富士回游号</strong>（秋叶原→新宿18分，提前1个月10:00抢票，<strong>只坐 1–3 号车厢</strong>）。",
+        spots: [
+          { name: "秋叶原华盛顿酒店出发", time: "07:00 出发", lat: 35.6976, lng: 139.7745, type: "🏨", img: "images/akihabara.png", desc: "坐大巴下楼走几分钟即到乘车点；坐富士回游号则乘 JR 中央·总武线去新宿站南口 9/10 号机取票。", q: "Akihabara Station Tokyo" },
+          { name: "河口湖站 & 网红罗森", time: "09:30", lat: 35.4982, lng: 138.7687, type: "1", badge: "备现金", img: "images/kawaguchiko.jpg", desc: "到达河口湖！若租电动自行车约 2,600 日元/天（只收现金，2月极冷注意路面结冰且勿上高速），怕冷可坐周游红线巴士。", q: "Kawaguchiko Station" },
+          { name: "天上山公园（富士山全景缆车）", time: "10:30", lat: 35.5037, lng: 138.7719, type: "2", img: "images/tenjosan.jpg", desc: "乘缆车登顶俯瞰河口湖全景与正对面的富士山，视野开阔。", q: "Mt. Fuji Panoramic Ropeway" },
+          { name: "大石公园", time: "13:30", lat: 35.5229, lng: 138.7453, type: "3", badge: "全景机位", img: "images/kawaguchiko.jpg", desc: "河口湖看富士山最经典开阔的湖岸公园，适合漫步拍照和吃冰淇淋。", q: "Oishi Park Kawaguchiko" },
+          { name: "新仓山浅间公园（可选）", time: "15:30", lat: 35.5012, lng: 138.8014, type: "4", img: "images/arakurayama.jpg", desc: "经典五重塔 + 富士山同框机位，视返程车次与体力决定是否顺路打卡，18:00 左右返程回东京。", q: "Arakurayama Sengen Park" }
+        ]
+      },
+      {
+        id: 3,
+        short: "D3",
+        date: "2/7",
+        city: "tokyo",
+        cityName: "东京 · 经典",
+        title: "浅草寺 – 银座 – 芝公园东京塔 – 涩谷",
+        summary: "剔除二次元与重度商场购物，只走东京最有代表性的寺庙、地标塔与十字路口夜景。",
+        transport: "<strong>市内交通：</strong>全程刷西瓜卡（Suica），用 Google Maps 看站台和出口。",
+        spots: [
+          { name: "浅草寺 & 雷门", time: "09:00", lat: 35.7148, lng: 139.7967, type: "1", img: "images/sensoji.jpg", desc: "秋叶原出发约 10 分钟即达，逛仲见世通、浅草寺，顺路远眺晴空塔。", q: "Senso-ji Temple Tokyo" },
+          { name: "银座（午餐散步）", time: "12:00", lat: 35.6717, lng: 139.7649, type: "2", img: "images/ginza.jpg", desc: "在银座/筑地周边吃顿海鲜或拉面，随便走走主街感受氛围即可。", q: "Ginza Tokyo" },
+          { name: "芝公园 & 东京塔", time: "15:00", lat: 35.6586, lng: 139.7454, type: "3", badge: "经典机位", img: "images/tokyotower.jpg", desc: "地铁至赤羽桥站，在芝公园草坪与赤羽桥路口拍东京塔，下午光线最美。", q: "Tokyo Tower" },
+          { name: "涩谷十字路口", time: "18:00", lat: 35.6595, lng: 139.7004, type: "4", img: "images/shibuya.jpg", desc: "感受东京地标夜景（若想登 SHIBUYA SKY 需提前抢票），晚餐后乘 JR 回秋叶原。", q: "Shibuya Scramble Crossing" }
+        ]
+      },
+      {
+        id: 4,
+        short: "D4",
+        date: "2/8",
+        city: "tokyo",
+        cityName: "东京 → 京都",
+        title: "明治神宫清幽漫步 → 新干线赴京都",
+        summary: "上午退房存行李去森林神社明治神宫；下午/傍晚从东京站乘希望号新干线直达京都。",
+        transport: "<strong>东京 → 京都：</strong>JR秋叶原→东京站（2站4分钟）→ <strong>东海道新干线「希望号 NOZOMI」</strong>（约2h10m，提前1个月10:00在 smartEX/KLOOK 订指定席）。<em>建议选 14:30–15:00 班次 + E座，白天还能在车上看富士山！</em>",
+        spots: [
+          { name: "明治神宫", time: "09:30", lat: 35.6764, lng: 139.6993, type: "1", badge: "森林神社", img: "images/meiji.jpg", desc: "闹中取静的参天古木森林，非常契合你的偏好，顺路可逛代代木公园。", q: "Meiji Jingu Tokyo" },
+          { name: "东京站（新干线出发）", time: "下午/傍晚", lat: 35.6812, lng: 139.7671, type: "🚄", badge: "E座看富士", img: "images/tokyostation.jpg", desc: "回秋叶原取行李后坐 2 站到东京站。箱子三边合计 ≤160cm 免预约特大行李位；纸质两张票记得一起插闸机并拿回。", q: "Tokyo Station" },
+          { name: "京都站", time: "抵达京都", lat: 34.9858, lng: 135.7588, type: "🚄", img: "images/kyotostation.jpg", desc: "出新干线换乘京都地铁乌丸线（往国际会馆方向）坐 2 站（3分钟）到四条站。", q: "Kyoto Station" },
+          { name: "京都四条乌丸大和鲁内酒店", time: "办理入住", lat: 35.0018, lng: 135.7595, type: "🏨", badge: "付住宿税", desc: "四条站 5 号出口步行 1 分钟即达，办理入住并付京都住宿税（约 ¥66.8）。", q: "Daiwa Roynet Hotel Kyoto Shijo Karasuma" }
+        ]
+      },
+      {
+        id: 5,
+        short: "D5",
+        date: "2/9",
+        city: "kyoto",
+        cityName: "京都 · 东山",
+        title: "清水寺 – 二三年坂 – 祇园 – 鸭川慢游",
+        summary: "京都最精华的古都石板路动线，顺路不走回头路，全天沉浸式逛老街与鸭川夜景。",
+        transport: "<strong>市内交通：</strong>从酒店乘巴士或打车至清水道，随后全程步行逛回四条河原町与酒店。",
+        spots: [
+          { name: "清水寺", time: "08:30", lat: 34.9949, lng: 135.7850, type: "1", badge: "早去人少", img: "images/kiyomizu.jpg", desc: "建议 8:30 前到达避开旅行团，看清水舞台与冬日远山。", q: "Kiyomizu-dera Kyoto" },
+          { name: "三年坂 · 二年坂", time: "10:30", lat: 34.9977, lng: 135.7809, type: "2", img: "images/ninenzaka.jpg", desc: "京都最具韵味的木造坡道老街，沿途打卡八坂之塔、抹茶甜品和宁宁之道。", q: "Ninenzaka Kyoto" },
+          { name: "八坂神社", time: "14:00", lat: 35.0037, lng: 135.7785, type: "3", img: "images/yasaka.jpg", desc: "朱红舞殿极具辨识度，免费参观，从西楼门出来就是祇园主街。", q: "Yasaka Shrine Kyoto" },
+          { name: "花见小路", time: "15:30", lat: 35.0033, lng: 135.7751, type: "4", img: "images/hanamikoji.jpg", desc: "传统茶屋街景（注意私人小巷禁止拍照）。", q: "Hanamikoji Street Kyoto" },
+          { name: "鸭川 & 先斗町", time: "17:30", lat: 35.0056, lng: 135.7710, type: "5", badge: "京料理晚餐", img: "images/pontocho.jpg", desc: "傍晚沿鸭川散步吹风，晚上在先斗町吃寿喜烧/京料理后步行回酒店。", q: "Pontocho Alley Kyoto" }
+        ]
+      },
+      {
+        id: 6,
+        short: "D6",
+        date: "2/10",
+        city: "nara",
+        cityName: "奈良一日游",
+        title: "奈良公园小鹿 – 东大寺 – 春日大社 + 伏见稻荷",
+        summary: "近铁直达奈良公园门口，喂小鹿、看千年大佛与原始森林参道，傍晚顺路打卡千本鸟居。",
+        transport: "<strong>京都 ↔ 奈良：</strong>四条站坐地铁乌丸线 2 站到京都站换<strong>近铁京都线</strong>（急行约45分，直接刷西瓜卡；部分车次乌丸线直通近铁免换乘）。",
+        spots: [
+          { name: "近铁奈良站", time: "09:15", lat: 34.6841, lng: 135.8275, type: "1", desc: "出站步行 5 分钟直达奈良公园，比 JR 奈良站近得多！", q: "Kintetsu-Nara Station" },
+          { name: "奈良公园", time: "09:30", lat: 34.6851, lng: 135.8430, type: "2", badge: "喂小鹿", img: "images/narapark.jpg", desc: "买鹿饼与小鹿互动，注意收好纸质票据和塑料袋避免被咬。", q: "Nara Park" },
+          { name: "东大寺", time: "11:00", lat: 34.6890, lng: 135.8398, type: "3", img: "images/todaiji.jpg", desc: "世界最大木造古建筑大佛殿，震撼感拉满，顺路可去二月堂俯瞰奈良。", q: "Todai-ji Temple Nara" },
+          { name: "春日大社", time: "13:30", lat: 34.6814, lng: 135.8484, type: "4", badge: "森林石灯笼", img: "images/kasuga.jpg", desc: "穿过苔藓与石灯笼密布的古老森林参道，非常清幽治愈。", q: "Kasuga Taisha Nara" },
+          { name: "伏见稻荷大社（傍晚联动）", time: "16:30", lat: 34.9671, lng: 135.7727, type: "5", img: "images/fushimi.jpg", desc: "回京都途中顺路打卡千本鸟居，全天开放且傍晚光线幽静人少。", q: "Fushimi Inari Taisha Kyoto" }
+        ]
+      },
+      {
+        id: 7,
+        short: "D7",
+        date: "2/11",
+        city: "kyoto",
+        cityName: "京都 · 岚山",
+        title: "岚山山水竹林 + 金阁寺 + 锦市场",
+        summary: "京都最美的自然山水线！从酒店旁的阪急乌丸站直达岚山，下午顺路看金色闪耀的金阁寺。",
+        transport: "<strong>交通：</strong>步行 2 分钟到「阪急乌丸站」→ 阪急京都线至桂站换阪急岚山线直达岚山；下午坐<strong>岚电</strong>至北野白梅町转公交到金阁寺。",
+        spots: [
+          { name: "岚山渡月桥", time: "09:00", lat: 35.0129, lng: 135.6777, type: "1", img: "images/togetsukyo.jpg", desc: "桂川河畔远山近水，清晨空气清冷澄澈，非常适合散步。", q: "Togetsukyo Bridge Kyoto" },
+          { name: "天龙寺", time: "10:00", lat: 35.0157, lng: 135.6738, type: "2", badge: "世界遗产", img: "images/tenryuji.jpg", desc: "京都顶级枯山水与曹源池庭院，从北门出去直接就是竹林小径。", q: "Tenryu-ji Temple Kyoto" },
+          { name: "岚山竹林小径", time: "11:15", lat: 35.0168, lng: 135.6713, type: "3", img: "images/bamboo.jpg", desc: "高耸翠绿竹海，顺路参观野宫神社并在岚山主街吃豆腐料理。", q: "Arashiyama Bamboo Grove" },
+          { name: "金阁寺（鹿苑寺）", time: "14:30", lat: 35.0394, lng: 135.7292, type: "4", img: "images/kinkakuji.jpg", desc: "冬日晴天午后阳光斜照在金箔舍利殿与镜湖池上，非常出片。", q: "Kinkaku-ji Kyoto" },
+          { name: "锦市场（17:00前）", time: "16:30", lat: 35.0050, lng: 135.7649, type: "5", img: "images/nishiki.jpg", desc: "回酒店附近逛京都厨房（禁边走边吃，在店门口吃完），晚上收拾行李。", q: "Nishiki Market Kyoto" }
+        ]
+      },
+      {
+        id: 8,
+        short: "D8",
+        date: "2/12",
+        city: "osaka",
+        cityName: "京都 → 大阪",
+        title: "早赴大阪 → 存行李 → 大阪城 + 道顿堀吃喝",
+        summary: "JR 新快速 30 分钟丝滑转场大阪！把大阪城和道顿堀吃喝+伴手礼退税在今天一次搞定。",
+        transport: "<strong>京都 → 大阪：</strong>四条站地铁 2 站到京都站 → 走 <strong>JR在来线闸口</strong>（非新干线）乘 <strong>JR 新快速</strong> 约 30 分钟直达大阪站（刷西瓜卡）。",
+        spots: [
+          { name: "JR 大阪站", time: "09:30", lat: 34.7025, lng: 135.4959, type: "🚄", desc: "拖大箱子出站后建议直接打车起步价（约 500–600 日元，3分钟）到酒店，最省力。", q: "Osaka Station" },
+          { name: "大阪梅田埃尔森特酒店", time: "10:00 存行李", lat: 34.7001, lng: 135.5023, type: "🏨", badge: "付住宿税", desc: "先寄存行李（到店付大阪住宿税约 ¥33.4），酒店带大浴场！", q: "Hotel Elcient Osaka Umeda" },
+          { name: "大阪城公园 & 天守阁", time: "11:00", lat: 34.6873, lng: 135.5262, type: "1", img: "images/osakacastle.jpg", desc: "乘地铁谷町线至谷町四丁目站，逛护城河与天守阁，2月梅林已开始绽放。", q: "Osaka Castle Park" },
+          { name: "心斋桥 & 道顿堀", time: "15:30", lat: 34.6687, lng: 135.5013, type: "2", badge: "集中退税", img: "images/dotonbori.jpg", desc: "打卡格力高广告牌，吃大阪烧/章鱼烧/串炸；<strong>把要买的药妆与伴手礼今天一次买齐退税</strong>！", q: "Dotonbori Osaka" }
+        ]
+      },
+      {
+        id: 9,
+        short: "D9",
+        date: "2/13",
+        city: "osaka",
+        cityName: "大阪 · USJ",
+        title: "大阪环球影城 USJ 全天（已购票）",
+        summary: "已买一送一不可取消！提前绑好 USJ APP，早起入园抢任天堂整理券，晚上回酒店泡大浴场。",
+        transport: "<strong>酒店 ↔ USJ：</strong>步行至 JR 大阪站乘 JR 大阪环状线 → 樱岛线直达 Universal City 站（约 15 分钟，刷西瓜卡）。",
+        spots: [
+          { name: "日本环球影城 (USJ)", time: "07:30 排队", lat: 34.6654, lng: 135.4323, type: "🎢", badge: "打印凭证备用", img: "images/usj.jpg", desc: "比开园时间提前 60–90 分钟排队；进园后立刻在 USJ APP 看任天堂园区是否需要抽免费整理券。2月海风极冷，必贴暖宝宝！", q: "Universal Studios Japan" },
+          { name: "大阪梅田埃尔森特酒店", time: "21:00 泡澡回血", lat: 34.7001, lng: 135.5023, type: "🏨", badge: "大浴场+打包", desc: "暴走一天回酒店泡大浴场解乏，睡前把行李彻底打包称重好（次日一早退房）。", q: "Hotel Elcient Osaka Umeda" }
+        ]
+      },
+      {
+        id: 10,
+        short: "D10",
+        date: "2/14",
+        city: "osaka",
+        cityName: "大阪 → 广州",
+        title: "大阪关西T1 → 首尔中转7h → 广州白云T2",
+        summary: "11:55 起飞，务必 07:00–07:15 出发赶机场！仁川T2中转7小时可在隔离区吃韩餐+免费休息。",
+        transport: "<strong>酒店 → 关西T1：</strong>① <strong>最准时</strong>：打车3分至 JR 大阪站（地下21–24号站台）乘 <strong>JR Haruka</strong>（45分直达）；② <strong>最省力</strong>：步行8分至梅田利木津巴士站直达T1出发层（约60分）。",
+        spots: [
+          { name: "大阪梅田埃尔森特酒店退房", time: "07:00 出发", lat: 34.7001, lng: 135.5023, type: "🏨", desc: "检查护照、免税商品密封袋（离境前勿拆封）与充电宝随身携带。", q: "Hotel Elcient Osaka Umeda" },
+          { name: "大阪关西国际机场 T1", time: "11:55 起飞", lat: 34.4320, lng: 135.2304, type: "🛫", badge: "KE724", flightToNext: true, img: "images/kansai.jpg", desc: "08:15 前抵达！连退税Wi-Fi（Customs_Wifi_For_TaxRefund / jcustoms）在 Visit Japan Web 确认退税，或在机器刷护照 → 托运确认直挂广州白云T2。", q: "Kansai International Airport Terminal 1" },
+          { name: "首尔仁川国际机场 T2", time: "14:00–21:00", lat: 37.4680, lng: 126.4342, type: "✈️", badge: "中转7h", flightToNext: true, img: "images/incheon.jpg", desc: "免签在 T2 隔离区吃韩餐、逛免税店，4 楼转机便利区有免费躺椅休息区和淋浴间。", q: "Incheon International Airport Terminal 2" },
+          { name: "广州白云国际机场 T2", time: "次日 00:05 落地", lat: 23.3959, lng: 113.2988, type: "🏠", badge: "KE869", img: "images/baiyun.jpg", desc: "平安到家！凌晨抵达地铁已停运，提前安排好打车或接机。", q: "Guangzhou Baiyun International Airport Terminal 2" }
+        ]
+      }
+    ];
+
+    const FOOD_BY_DAY = {
+      1: [
+        { name: "7-11 / Lawson 便利店夜宵", desc: "秋叶原酒店楼下买溏心蛋三明治、炸鸡君、热玉米汤、牛奶", q: "Lawson Akihabara Washington Hotel" }
+      ],
+      2: [
+        { name: "不动茶屋（ほうとう不動）河口湖站前店", desc: "山梨必吃招牌铁锅味增馎饦面（热乎暖胃，适合2月冬天）", q: "Hoto Fudo Kawaguchiko Station" },
+        { name: "大石公园 葡萄/蓝莓冰淇淋", desc: "富士山湖畔自然生活馆内，边看富士山边吃", q: "Kawaguchiko Natural Living Center" }
+      ],
+      3: [
+        { name: "浅草 炸肉饼 / 鳗鱼饭 / 浅草今半", desc: "仲见世通周边经典老字号，逛完浅草寺顺路吃", q: "Asakusa Imahan Tokyo" },
+        { name: "银座 篝（Kagari）鸡白汤拉面", desc: "银座超高人气浓郁鸡白汤拉面（饭点早点去少排队）", q: "Ginza Kagari Main Branch Tokyo" },
+        { name: "涩谷 挽肉と米 / 烧肉", desc: "炭火现烤汉堡排或涩谷周边日式烧肉", q: "Shibuya Restaurants Tokyo" }
+      ],
+      4: [
+        { name: "原宿 / 表参道 AFURI 柚子盐拉面", desc: "清爽柚子清汤拉面，逛完明治神宫顺路吃午餐", q: "AFURI Harajuku Tokyo" },
+        { name: "东京站 驿弁屋祭（新干线火车便当）", desc: "东京站内200+种日本各地铁路便当，买一份带去新干线上吃超有仪式感", q: "Ekibenya Matsuri Tokyo Station" }
+      ],
+      5: [
+        { name: "二年坂 榻榻米星巴克 / 抹茶甜品", desc: "全球唯一传统榻榻米星巴克，顺路吃抹茶芭菲", q: "Starbucks Coffee Kyoto Ninenzaka Yasaka Chaya" },
+        { name: "先斗町 寿喜烧 / 京料理（如三嶋亭或木屋町居酒屋）", desc: "鸭川旁氛围感拉满的晚餐，建议提前看排队情况", q: "Pontocho Alley Kyoto" }
+      ],
+      6: [
+        { name: "志津香 釜饭（公园店）", desc: "奈良超经典现煮铁锅釜饭，就在奈良公园旁", q: "Shizuka Park Branch Nara" },
+        { name: "中谷堂 现捣艾草红豆麻薯", desc: "近铁奈良站东向商店街口，热乎软糯必尝", q: "Nakatanidou Nara" },
+        { name: "京都站 10楼「拉面小路」", desc: "傍晚回京都站集合日本全国各地名店拉面，闭眼吃不踩雷", q: "Kyoto Ramen Koji" }
+      ],
+      7: [
+        { name: "岚山 %Arabica 咖啡", desc: "渡月桥畔超高颜值网红咖啡馆，端着拿铁看桂川山水", q: "% Arabica Kyoto Arashiyama" },
+        { name: "岚山 汤豆腐料理（如嵯峨豆腐 稻）", desc: "京都特色清淡豆腐定食，逛完竹林小径正好午饭", q: "Saga Tofu Ine Arashiyama" },
+        { name: "锦市场 现烤鳗鱼/玉子烧/抹茶", desc: "注意遵守当地礼仪：禁止边走边吃，在摊位旁吃完再走", q: "Nishiki Market Kyoto" }
+      ],
+      8: [
+        { name: "道顿堀 美津の / 千房 大阪烧", desc: "大阪灵魂铁板烧，山药烧与摩登烧最经典", q: "Mizuno Okonomiyaki Dotonbori" },
+        { name: "章鱼烧道乐 WANAKA / 十八番", desc: "外酥里嫩爆浆章鱼烧，小心烫嘴", q: "Takoyaki Wanaka Dotonbori" },
+        { name: "蟹道乐 / 一兰拉面 / 达摩串炸", desc: "道顿堀河畔吃喝选择极多，逛完顺路买药妆退税", q: "Dotonbori Osaka" }
+      ],
+      9: [
+        { name: "USJ 哈利波特区「三把扫帚」+ 黄油啤酒", desc: "烤鸡排拼盘+热黄油啤酒（无酒精，2月喝热版超爽！）", q: "Three Broomsticks Universal Studios Japan" },
+        { name: "任天堂园区「奇诺比奥咖啡厅」", desc: "蘑菇披萨碗、超级星星甜品（进任天堂园区后记得第一时间扫门口二维码取号）", q: "Kinopio's Cafe Universal Studios Japan" }
+      ]
+    };
+
+    const JP_PHRASES = [
+      { tag: "🏨 酒店寄存行李", jp: "チェックイン前（チェックアウト後）ですが、荷物を預かっていただけますか？", zh: "还没到入住时间（或已退房），请问可以帮我们寄存行李吗？" },
+      { tag: "🚄 富士回游号 1–3 号车厢", jp: "河口湖行きの特急「富士回遊」の1〜3号車の乗り場はどこですか？", zh: "请问开往河口湖的特急“富士回游号”1–3号车厢在哪里候车？" },
+      { tag: "🧾 购物退税", jp: "免税（Tax-Free）の手続きをお願いできますか？", zh: "请问可以办理免税（Tax-Free）手续吗？" },
+      { tag: "✈️ 确认行李直挂广州", jp: "預け荷物は最終目的地の広州（CAN）までスルーチェックインされていますか？", zh: "请问托运行李是否已经直挂到最终目的地广州（CAN）？" },
+      { tag: "🚲 河口湖租电动车", jp: "電動アシスト自転車を2台借りたいです。現金で支払えますか？", zh: "我们想租 2 辆电动助力自行车，请问可以付现金吗？" },
+      { tag: "🍜 餐厅两位点餐", jp: "大人2名です。おすすめのメニューを教えてください。", zh: "两位大人，请推荐一下店里的招牌菜。" }
+    ];
+
+    const CHECKLIST_DATA = [
+      {
+        group: "⏰ 关键时间节点（设手机闹钟）",
+        items: [
+          { id: "t1", text: "【现在】取消多余的备用酒店订单，锁定秋叶原华盛顿 + 京都四条乌丸大和 + 大阪梅田埃尔森特" },
+          { id: "t2", text: "【现在】给秋叶原华盛顿酒店发消息报备：2/5 晚 23:00 左右办理入住" },
+          { id: "t3", text: "【2027/1/6–8 北京时间09:00】提前1个月抢：富士山富士回游号（如坐大巴则提前7天买）+ 2/8 东海道新干线希望号指定席（smartEX / KLOOK）" },
+          { id: "t4", text: "【2027/2/2–4】填完 Visit Japan Web 电子入境卡+海关申报，二维码截屏保存" },
+          { id: "t5", text: "【2027/2/4】查 tenki.jp 与 fuji-san.info，确定 2/6 和 2/7 哪天大晴天去富士山" }
+        ]
+      },
+      {
+        group: "📄 证件与打印件（放护照包随身带）",
+        items: [
+          { id: "d1", text: "护照原件（每天必须随身携带，退税/入住/取票全都要）" },
+          { id: "d2", text: "彩印出签页 + 护照个人信息页（一式两份，电子版留存以后办多次签用）" },
+          { id: "d3", text: "中英文机票行程单打印 2 份备用（同程 APP 下载）" },
+          { id: "d4", text: "大阪环球影城 USJ 入园凭证打印备用（KLOOK），并提前在 USJ APP 绑好两人票" }
+        ]
+      },
+      {
+        group: "💳 交通、支付与物资",
+        items: [
+          { id: "p1", text: "西瓜卡（Suica）绑定 Apple Pay / 落地购卡 + 电话流量卡（带取卡针）" },
+          { id: "p2", text: "日元现金（两人合计约 3–5 万日元，用于河口湖租车/住宿税/小店）+ 零钱袋 + 银联/VISA卡" },
+          { id: "p3", text: "日本两脚扁插头转换器 + 充电宝 + 境外旅游险 + 随身笔" },
+          { id: "p4", text: "冬季防风保暖衣物 + 暖宝宝（河口湖与 USJ 海边极冷）+ 多带纸巾 + 便携垃圾袋" },
+          { id: "p5", text: "常用药品（止痛药/整肠丸/感冒药，注意确认不含可待因/伪麻黄碱等违禁成分）" }
+        ]
+      }
+    ];
+
+    // ===================== 状态与地图初始化 =====================
+    let currentMode = "itinerary";
+    let currentDayId = "overview";
+    let activeSpotIndex = -1;
+    let map, layerGroup, animTimer = null, animMarker = null;
+    let markerRefs = [];
+    let isFujiSwapped = localStorage.getItem("jp2027_fuji_swapped") === "1";
+    let mobileMapCollapsed = false;
+
+    function syncMobileMapVisibility() {
+      const mapWrap = document.querySelector(".map-wrap");
+      const toggleBtn = document.getElementById("btnToggleMap");
+      const hideMap = currentMode !== "itinerary" || mobileMapCollapsed;
+      mapWrap.classList.toggle("mobile-hidden", hideMap);
+      if (toggleBtn) {
+        toggleBtn.style.visibility = currentMode === "itinerary" ? "visible" : "hidden";
+        toggleBtn.textContent = mobileMapCollapsed ? "🗺️ 展开地图" : "🗺️ 收起地图";
+      }
+      if (!hideMap && map) {
+        setTimeout(() => map.invalidateSize(), 240);
+      }
+    }
+
+    function getEffectiveDays() {
+      const list = DAYS.map(d => ({ ...d, spots: d.spots.map(s => ({ ...s })) }));
+      if (isFujiSwapped) {
+        // 互换 D2 (2/6) 与 D3 (2/7) 的内容，保持日期顺序不变
+        const d2 = { ...list[2], id: 2, short: "D2", date: "2/6" };
+        const d3 = { ...list[1], id: 3, short: "D3", date: "2/7" };
+        list[1] = d2;
+        list[2] = d3;
+        const fujiSpot = list[0].spots.find(s => s.name.includes("富士山"));
+        if (fujiSpot) fujiSpot.time = "2/7 (已与2/6互换)";
+      }
+      return list;
+    }
+
+    function toggleFujiSwap() {
+      isFujiSwapped = !isFujiSwapped;
+      localStorage.setItem("jp2027_fuji_swapped", isFujiSwapped ? "1" : "0");
+      activeSpotIndex = -1;
+      renderAll();
+    }
+
+    function initMap() {
+      map = L.map("map", {
+        zoomControl: false,
+        attributionControl: false
+      }).setView([35.2, 137.5], 6);
+
+      L.control.zoom({ position: "bottomleft" }).addTo(map);
+
+      // 免费免 Key 多源底图（全部支持本地 file:// 直接打开，无 Referer 403 限制）
+      const esriStreet = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        { maxZoom: 18 }
+      );
+      const esriTopo = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+        { maxZoom: 18 }
+      );
+      const esriSat = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        { maxZoom: 18 }
+      );
+      const gsiPale = L.tileLayer(
+        "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png",
+        { maxZoom: 18 }
+      );
+      const amapZh = L.tileLayer(
+        "https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}",
+        { subdomains: "1234", maxZoom: 18 }
+      );
+
+      esriStreet.addTo(map);
+
+      L.control.layers({
+        "🗺️ 标准高清图 (Esri)": esriStreet,
+        "🏔️ 山水地形图 (看富士山超棒)": esriTopo,
+        "🗾 日本淡色图 (国土地理院)": gsiPale,
+        "🛰️ 卫星实景图 (Esri)": esriSat,
+        "🇨🇳 中文底图 (高德)": amapZh
+      }, null, { position: "topleft" }).addTo(map);
+
+      layerGroup = L.layerGroup().addTo(map);
+    }
+
+    function getDayObj(id) {
+      const list = getEffectiveDays();
+      return list.find(d => d.id === id) || list[0];
+    }
+
+    function googleMapsUrl(spot) {
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(spot.q || spot.name)}`;
+    }
+
+    // ===================== 渲染顶部日期条 =====================
+    function renderDayStrip() {
+      const strip = document.getElementById("dayStrip");
+      strip.style.display = currentMode === "itinerary" ? "flex" : "none";
+      const list = getEffectiveDays();
+      strip.innerHTML = list.map(d => {
+        const color = CITY_COLORS[d.city] || CITY_COLORS.all;
+        const active = d.id === currentDayId ? "active" : "";
+        return `
+          <button class="day-pill ${active}" data-day="${d.id}">
+            <span class="d-num">${d.short}</span>
+            <span class="d-sub">${d.date}</span>
+            <span class="d-dot" style="background:${color}"></span>
+          </button>
+        `;
+      }).join("");
+
+      strip.querySelectorAll(".day-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          stopAnimation();
+          const val = btn.dataset.day;
+          currentDayId = val === "overview" ? "overview" : Number(val);
+          activeSpotIndex = -1;
+          renderAll();
+        });
+      });
+    }
+
+    // ===================== 渲染左侧内容面板 =====================
+    function renderPanel() {
+      const container = document.getElementById("panelContent");
+
+      if (currentMode === "logistics") {
+        container.innerHTML = `
+          <div class="section-card">
+            <h3>✈️ 往返航班（大韩航空联程 · 免过境签）</h3>
+            <div class="flight-box">
+              <div class="flight-route">去程 2027-02-05 · 广州 → 首尔 → 东京</div>
+              <div>KE866：<strong>12:20</strong> 广州白云T2 → <strong>16:35</strong> 首尔仁川T2</div>
+              <div>KE717：<strong>18:00</strong> 首尔仁川T2 → <strong>20:20</strong> 东京成田T1</div>
+              <div style="color:#B45309;margin-top:4px;">⚠️ 仁川T2转机仅 <strong>1小时25分</strong>，下机直奔 Transfer 转机安检口！</div>
+            </div>
+            <div class="flight-box">
+              <div class="flight-route">回程 2027-02-14 · 大阪 → 首尔 → 广州</div>
+              <div>KE724：<strong>11:55</strong> 大阪关西T1 → <strong>14:00</strong> 首尔仁川T2</div>
+              <div>KE869：<strong>21:00</strong> 首尔仁川T2 → <strong>00:05+1</strong> 广州白云T2</div>
+              <div style="color:#2D7A57;margin-top:4px;">💡 07:00 从梅田出发赶关西T1；仁川T2中转 <strong>7小时</strong>，4楼有免费躺椅与淋浴间；落地广州已是凌晨提前约车。</div>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <h3>🏨 三地住宿明细（已敲定）</h3>
+            <div class="kv-row">
+              <span class="kv-label">东京 3晚 (2/5–2/8)</span>
+              <span class="kv-val">秋叶原华盛顿酒店<br><small style="color:#646E78;font-weight:400;">JR秋叶原中央口1分 · ¥2,092 (到店付0)</small></span>
+            </div>
+            <div class="kv-row">
+              <span class="kv-label">京都 4晚 (2/8–2/12)</span>
+              <span class="kv-val">京都四条乌丸大和鲁内<br><small style="color:#646E78;font-weight:400;">四条站5号口1分 · ¥1,578 (税约¥66.8)</small></span>
+            </div>
+            <div class="kv-row">
+              <span class="kv-label">大阪 2晚 (2/12–2/14)</span>
+              <span class="kv-val">大阪梅田埃尔森特酒店<br><small style="color:#646E78;font-weight:400;">东梅田7分·带大浴场 · ¥1,066 (税约¥33.4)</small></span>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <h3>💰 预算总览（按原表格 2 人人均）</h3>
+            <div class="kv-row"><span class="kv-label">签证 + 机票</span><span class="kv-val">¥860 + ¥4,633</span></div>
+            <div class="kv-row"><span class="kv-label">9 晚酒店人均</span><span class="kv-val">¥2,368（另到店住宿税约¥100）</span></div>
+            <div class="kv-row"><span class="kv-label">富士山 + 新干线 + 奈良 + 大阪交通</span><span class="kv-val">¥1,050</span></div>
+            <div class="kv-row"><span class="kv-label">大阪环球影城 USJ (买一送一)</span><span class="kv-val">¥248</span></div>
+            <div class="kv-row"><span class="kv-label">饮食 + 购物预估</span><span class="kv-val">¥1,500 + ¥1,000</span></div>
+            <div class="kv-row" style="font-size:14px;"><span class="kv-label" style="color:var(--text);font-weight:700;">人均总预算</span><span class="kv-val" style="color:var(--tokyo);">约 ¥11,659</span></div>
+          </div>
+
+          <div class="section-card">
+            <h3>🧾 机场退税速查</h3>
+            <p style="font-size:12.5px;color:var(--muted);line-height:1.65;">
+              1. 结账出示护照，扫码注册确认退税方式，消耗品密封袋离境前勿拆封。<br>
+              2. 到关西机场 Check-in 前在机器刷护照，或连退税 Wi-Fi：<strong>Customs_Wifi_For_TaxRefund</strong>（密码 <strong>jcustoms</strong>），打开 <strong>Visit Japan Web → 退税手续</strong>核对确认。
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      if (currentMode === "checklist") {
+        const saved = JSON.parse(localStorage.getItem("jp2027_checklist") || "{}");
+        const allItems = CHECKLIST_DATA.flatMap(g => g.items);
+        const doneCount = allItems.filter(i => saved[i.id]).length;
+        const pct = Math.round((doneCount / allItems.length) * 100);
+
+        container.innerHTML = `
+          <div class="section-card">
+            <h3>✅ 行前准备进度（自动保存）</h3>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);">
+              <span>已完成 ${doneCount} / ${allItems.length} 项</span>
+              <strong style="color:var(--kyoto);">${pct}%</strong>
+            </div>
+            <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%"></div></div>
+          </div>
+          ${CHECKLIST_DATA.map(g => `
+            <div class="section-card">
+              <h3>${g.group}</h3>
+              ${g.items.map(item => {
+                const checked = !!saved[item.id];
+                return `
+                  <label class="check-item ${checked ? "done" : ""}">
+                    <input type="checkbox" data-cid="${item.id}" ${checked ? "checked" : ""} />
+                    <span>${item.text}</span>
+                  </label>
+                `;
+              }).join("")}
+            </div>
+          `).join("")}
+        `;
+
+        container.querySelectorAll("input[data-cid]").forEach(cb => {
+          cb.addEventListener("change", () => {
+            const state = JSON.parse(localStorage.getItem("jp2027_checklist") || "{}");
+            state[cb.dataset.cid] = cb.checked;
+            localStorage.setItem("jp2027_checklist", JSON.stringify(state));
+            renderPanel();
+          });
+        });
+        return;
+      }
+
+      if (currentMode === "toolbox") {
+        const rate = parseFloat(localStorage.getItem("jp2027_rate") || "0.048");
+        container.innerHTML = `
+          <div class="section-card">
+            <h3>💴 日元 ↔ 人民币快速换算（离线可用）</h3>
+            <div class="calc-grid">
+              <div class="calc-field">
+                <label>日元 (JPY ¥)</label>
+                <input type="number" id="inpJpy" value="1000" inputmode="decimal" />
+              </div>
+              <div class="calc-field">
+                <label>人民币 (CNY ¥)</label>
+                <input type="number" id="inpCny" value="${(1000 * rate).toFixed(1)}" inputmode="decimal" />
+              </div>
+            </div>
+            <div class="preset-row">
+              ${[500, 1000, 2600, 5000, 10000, 30000].map(v => `<button class="preset-btn" data-jpy="${v}">¥${v.toLocaleString()}</button>`).join("")}
+            </div>
+            <div class="rate-row">
+              <span>当前汇率（100 日元 ≈ ${(rate * 100).toFixed(2)} 元）</span>
+              <label>1 JPY = <input type="number" step="0.001" id="inpRate" value="${rate}" /> CNY</label>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <h3>🗣️ 随身大字日语急救卡（点击全屏给店员看）</h3>
+            ${JP_PHRASES.map((p, i) => `
+              <div class="jp-card" data-jpidx="${i}">
+                <div class="jp-card-top">
+                  <span>${p.tag}</span>
+                  <span>🔍 点击放大</span>
+                </div>
+                <div class="jp-card-jp">${p.jp}</div>
+                <div class="jp-card-zh">${p.zh}</div>
+              </div>
+            `).join("")}
+          </div>
+        `;
+
+        const inpJpy = document.getElementById("inpJpy");
+        const inpCny = document.getElementById("inpCny");
+        const inpRate = document.getElementById("inpRate");
+
+        const getR = () => Math.max(0.001, parseFloat(inpRate.value) || 0.048);
+        inpJpy.addEventListener("input", () => {
+          const v = parseFloat(inpJpy.value);
+          inpCny.value = isNaN(v) ? "" : (v * getR()).toFixed(1);
+        });
+        inpCny.addEventListener("input", () => {
+          const v = parseFloat(inpCny.value);
+          inpJpy.value = isNaN(v) ? "" : Math.round(v / getR());
+        });
+        inpRate.addEventListener("change", () => {
+          const r = getR();
+          localStorage.setItem("jp2027_rate", String(r));
+          const v = parseFloat(inpJpy.value);
+          if (!isNaN(v)) inpCny.value = (v * r).toFixed(1);
+        });
+        container.querySelectorAll(".preset-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const v = Number(btn.dataset.jpy);
+            inpJpy.value = v;
+            inpCny.value = (v * getR()).toFixed(1);
+          });
+        });
+        container.querySelectorAll(".jp-card").forEach(card => {
+          card.addEventListener("click", () => {
+            const p = JP_PHRASES[Number(card.dataset.jpidx)];
+            openJpModal(p);
+          });
+        });
+        return;
+      }
+
+      // Itinerary Mode
+      const day = getDayObj(currentDayId);
+      const color = CITY_COLORS[day.city] || CITY_COLORS.all;
+      const origDayKey = (isFujiSwapped && day.id === 2) ? 3 : (isFujiSwapped && day.id === 3) ? 2 : day.id;
+      const foods = FOOD_BY_DAY[origDayKey] || [];
+      const showSwapBtn = day.id === 2 || day.id === 3 || day.id === "overview";
+
+      container.innerHTML = `
+        <div class="day-hero" style="--day-color:${color}">
+          <div class="day-tag">${day.date} · ${day.cityName}</div>
+          <h2>${day.title}</h2>
+          <p class="summary">${day.summary}</p>
+          <div class="transport-banner">${day.transport}</div>
+          ${showSwapBtn ? `<button class="swap-btn" onclick="toggleFujiSwap()">☀️ 看天气灵活动态调整：一键互换 2/6 与 2/7（当前富士山在 ${isFujiSwapped ? "2/7 D3" : "2/6 D2"}）</button>` : ""}
+        </div>
+        <div class="timeline" style="--day-color:${color}">
+          ${day.spots.map((s, idx) => `
+            <div class="poi-card ${idx === activeSpotIndex ? "active" : ""}" data-idx="${idx}">
+              <div class="poi-index">${s.type}</div>
+              <div class="poi-body">
+                <div class="poi-head">
+                  <span class="poi-title">${s.name}</span>
+                  <span class="poi-time">${s.time}</span>
+                </div>
+                <p class="poi-desc">${s.desc}</p>
+                ${s.img ? `<img class="poi-thumb" src="${resolveImg(s.img)}" alt="${s.name}" loading="lazy" onerror="this.style.display='none'" onclick="event.stopPropagation(); openLightboxSpot(${idx})" />` : ""}
+                <div class="poi-actions">
+                  <a class="gmaps-link" href="${googleMapsUrl(s)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍 Google Maps 导航</a>
+                  ${s.badge ? `<span class="poi-badge">${s.badge}</span>` : ""}
+                </div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+        ${foods.length ? `
+          <div class="food-section">
+            <h4>🍜 当天顺路地道美食推荐</h4>
+            ${foods.map(f => `
+              <div class="food-item">
+                <div class="food-info">
+                  <strong>${f.name}</strong>
+                  <span>${f.desc}</span>
+                </div>
+                <a class="gmaps-link" href="${googleMapsUrl(f)}" target="_blank" rel="noopener" style="flex-shrink:0;">📍 导航</a>
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+      `;
+
+      container.querySelectorAll(".poi-card").forEach(card => {
+        card.addEventListener("click", () => {
+          const idx = Number(card.dataset.idx);
+          focusSpot(idx);
+        });
+      });
+    }
+
+    // ===================== 航线弧线生成器 =====================
+    function getArcPoints(a, b, steps = 28, bend = 0.16) {
+      const pts = [];
+      const midLat = (a.lat + b.lat) / 2;
+      const midLng = (a.lng + b.lng) / 2;
+      const dLat = b.lat - a.lat;
+      const dLng = b.lng - a.lng;
+      const ctrlLat = midLat - dLng * bend;
+      const ctrlLng = midLng + dLat * bend;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const lat = (1 - t) * (1 - t) * a.lat + 2 * (1 - t) * t * ctrlLat + t * t * b.lat;
+        const lng = (1 - t) * (1 - t) * a.lng + 2 * (1 - t) * t * ctrlLng + t * t * b.lng;
+        pts.push([lat, lng]);
+      }
+      return pts;
+    }
+
+    // ===================== 渲染地图标记与路线 =====================
+    function renderMap() {
+      layerGroup.clearLayers();
+      markerRefs = [];
+
+      const day = getDayObj(currentMode === "itinerary" ? currentDayId : "overview");
+      const color = CITY_COLORS[day.city] || CITY_COLORS.all;
+
+      day.spots.forEach((s, idx) => {
+        let pinColor = color;
+        if (day.id === "overview") {
+          if (idx <= 1 || idx >= 9) pinColor = "#0284C7";
+          else if (idx <= 3) pinColor = CITY_COLORS.tokyo;
+          else if (idx === 4) pinColor = CITY_COLORS.fuji;
+          else if (idx === 5) pinColor = CITY_COLORS.kyoto;
+          else if (idx === 6) pinColor = CITY_COLORS.nara;
+          else pinColor = CITY_COLORS.osaka;
+        }
+
+        const icon = L.divIcon({
+          className: "",
+          html: `<div class="custom-pin ${idx === activeSpotIndex ? "active-pin" : ""}" style="background:${pinColor}">${s.type}</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+
+        const marker = L.marker([s.lat, s.lng], { icon })
+          .bindPopup(`
+            <div class="popup-box">
+              ${s.img ? `<img class="popup-img" src="${resolveImg(s.img)}" alt="${s.name}" onerror="this.style.display='none'" onclick="openLightboxSpot(${idx})" />` : ""}
+              <h4>${s.name}</h4>
+              <p><strong>${s.time}</strong><br>${s.desc}</p>
+              <a href="${googleMapsUrl(s)}" target="_blank" rel="noopener">📍 打开 Google Maps</a>
+            </div>
+          `, { offset: [0, -10] });
+
+        marker.on("click", () => {
+          activeSpotIndex = idx;
+          highlightCard(idx);
+        });
+
+        marker.addTo(layerGroup);
+        markerRefs.push(marker);
+      });
+
+      // 分段绘制：跨国航班用蓝色弧线，日本境内用实景虚线
+      for (let i = 0; i < day.spots.length - 1; i++) {
+        const a = day.spots[i], b = day.spots[i + 1];
+        if (a.flightToNext) {
+          const bend = i >= day.spots.length - 3 ? -0.15 : 0.15;
+          const arcPts = getArcPoints(a, b, 30, bend);
+          L.polyline(arcPts, {
+            color: "#0284C7",
+            weight: 3,
+            opacity: 0.85,
+            dashArray: "7, 7"
+          }).addTo(layerGroup);
+        } else {
+          L.polyline([[a.lat, a.lng], [b.lat, b.lng]], {
+            color: day.id === "overview" ? "#E04F33" : color,
+            weight: 3.5,
+            opacity: 0.85,
+            dashArray: "6, 6"
+          }).addTo(layerGroup);
+        }
+      }
+
+      fitCurrentBounds();
+    }
+
+    function fitCurrentBounds() {
+      const day = getDayObj(currentMode === "itinerary" ? currentDayId : "overview");
+      const latlngs = day.spots.map(s => [s.lat, s.lng]);
+      if (latlngs.length === 1) {
+        map.flyTo(latlngs[0], 14, { duration: 0.7 });
+      } else if (latlngs.length > 1) {
+        map.flyToBounds(L.latLngBounds(latlngs), {
+          padding: [45, 45],
+          maxZoom: 14,
+          duration: 0.8
+        });
+      }
+    }
+
+    function focusSpot(idx) {
+      activeSpotIndex = idx;
+      highlightCard(idx);
+      const day = getDayObj(currentDayId);
+      const s = day.spots[idx];
+      if (!s || !markerRefs[idx]) return;
+      map.flyTo([s.lat, s.lng], Math.max(map.getZoom(), 14), { duration: 0.6 });
+      markerRefs[idx].openPopup();
+    }
+
+    function highlightCard(idx) {
+      document.querySelectorAll(".poi-card").forEach(c => {
+        c.classList.toggle("active", Number(c.dataset.idx) === idx);
+      });
+      const el = document.querySelector(`.poi-card[data-idx="${idx}"]`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    // ===================== 10 日路线动画播放 =====================
+    function stopAnimation() {
+      if (animTimer) {
+        clearInterval(animTimer);
+        animTimer = null;
+      }
+      if (animMarker) {
+        map.removeLayer(animMarker);
+        animMarker = null;
+      }
+      const btn = document.getElementById("btnPlayRoute");
+      if (btn) btn.textContent = "▶ 播放 10 日路线动画";
+    }
+
+    function playOverviewAnimation() {
+      if (animTimer) {
+        stopAnimation();
+        return;
+      }
+      // 切到全景模式
+      currentMode = "itinerary";
+      currentDayId = "overview";
+      activeSpotIndex = -1;
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === "itinerary"));
+      renderAll();
+
+      const spots = DAYS[0].spots;
+      const btn = document.getElementById("btnPlayRoute");
+      btn.textContent = "⏹ 停止动画";
+
+      let seg = 0;
+      let t = 0;
+      const stepsPerSeg = 26;
+      const icons = ["✈️", "✈️", "🚆", "🚌", "🚅", "🦌", "🚆", "🚆", "✈️", "✈️"];
+
+      animMarker = L.marker([spots[0].lat, spots[0].lng], {
+        icon: L.divIcon({ className: "anim-marker", html: "✈️", iconSize: [28, 28], iconAnchor: [14, 14] }),
+        zIndexOffset: 1000
+      }).addTo(map);
+
+      animTimer = setInterval(() => {
+        if (seg >= spots.length - 1) {
+          stopAnimation();
+          return;
+        }
+        const a = spots[seg], b = spots[seg + 1];
+        let pt;
+        if (a.flightToNext) {
+          const bend = seg >= spots.length - 3 ? -0.15 : 0.15;
+          const arcPts = getArcPoints(a, b, stepsPerSeg, bend);
+          pt = arcPts[Math.min(t, stepsPerSeg)];
+        } else {
+          const ratio = t / stepsPerSeg;
+          pt = [a.lat + (b.lat - a.lat) * ratio, a.lng + (b.lng - a.lng) * ratio];
+        }
+        animMarker.setLatLng(pt);
+        animMarker.setIcon(L.divIcon({
+          className: "anim-marker",
+          html: icons[seg] || "🚅",
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        }));
+        if (t === 0 && markerRefs[seg]) {
+          markerRefs[seg].openPopup();
+          highlightCard(seg);
+        }
+        t++;
+        if (t > stepsPerSeg) {
+          t = 0;
+          seg++;
+          if (seg === spots.length - 1 && markerRefs[seg]) {
+            markerRefs[seg].openPopup();
+            highlightCard(seg);
+          }
+        }
+      }, 65);
+    }
+
+    function renderAll() {
+      syncMobileMapVisibility();
+      renderDayStrip();
+      renderPanel();
+      renderMap();
+    }
+
+    // ===================== 事件绑定 =====================
+    document.getElementById("btnToggleMap").addEventListener("click", () => {
+      mobileMapCollapsed = !mobileMapCollapsed;
+      syncMobileMapVisibility();
+    });
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        stopAnimation();
+        currentMode = btn.dataset.mode;
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b === btn));
+        syncMobileMapVisibility();
+        renderDayStrip();
+        renderPanel();
+        renderMap();
+      });
+    });
+
+    document.getElementById("btnFitBounds").addEventListener("click", fitCurrentBounds);
+    document.getElementById("btnPlayRoute").addEventListener("click", playOverviewAnimation);
+
+    const INLINE_IMGS = {}; // 单文件打包版自动注入
+    function resolveImg(path) {
+      return INLINE_IMGS[path] || path;
+    }
+
+    function openLightboxSpot(idx) {
+      const day = getDayObj(currentMode === "itinerary" ? currentDayId : "overview");
+      const s = day.spots[idx];
+      if (!s || !s.img) return;
+      openLightbox(resolveImg(s.img), s.name, s.time + " · " + s.desc.replace(/<[^>]+>/g, ""));
+    }
+
+    function openLightbox(src, title, desc) {
+      document.getElementById("lbImg").src = src;
+      document.getElementById("lbTitle").textContent = title;
+      document.getElementById("lbDesc").textContent = desc;
+      document.getElementById("lightbox").classList.add("open");
+    }
+
+    function closeLightbox(e) {
+      if (!e || e.target.id === "lightbox") {
+        document.getElementById("lightbox").classList.remove("open");
+      }
+    }
+
+    function openJpModal(p) {
+      document.getElementById("jpModalTag").textContent = p.tag;
+      document.getElementById("jpModalJp").textContent = p.jp;
+      document.getElementById("jpModalZh").textContent = p.zh;
+      document.getElementById("jpModal").classList.add("open");
+    }
+
+    function closeJpModal(e) {
+      if (!e || e.target.id === "jpModal") {
+        document.getElementById("jpModal").classList.remove("open");
+      }
+    }
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        closeLightbox();
+        closeJpModal();
+      }
+    });
+
+    // 启动
+    initMap();
+    renderAll();
+  </script>
+</body>
+</html>

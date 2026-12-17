@@ -2,7 +2,14 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1B365D" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="日本10日游" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="apple-touch-icon" href="assets/icon.svg" />
   <title>2027 日本 10 天 9 晚交互式旅行规划图</title>
   <link rel="stylesheet" href="assets/leaflet.css" />
   <script src="assets/leaflet.js"></script>
@@ -514,28 +521,171 @@
       line-height: 1.5;
     }
 
-    /* Spot Photo Thumbnail & Lightbox */
+    /* Spot Photo Thumbnail (compact side-by-side) & Lightbox */
+    .poi-main-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin-top: 5px;
+    }
+    .poi-main-row .poi-desc { margin-top: 0; flex: 1; }
     .poi-thumb {
-      width: 100%;
-      height: 132px;
+      width: 72px;
+      height: 72px;
       object-fit: cover;
-      border-radius: 10px;
-      margin-top: 9px;
+      border-radius: 9px;
+      flex-shrink: 0;
       display: block;
       cursor: zoom-in;
-      border: 1px solid rgba(0,0,0,0.06);
-      transition: transform 0.2s ease, opacity 0.2s ease;
+      border: 1px solid rgba(0,0,0,0.08);
+      transition: transform 0.18s ease, opacity 0.18s ease;
     }
-    .poi-thumb:hover { opacity: 0.94; transform: scale(1.01); }
+    .poi-thumb:hover { opacity: 0.92; transform: scale(1.04); }
 
     .popup-img {
       width: 100%;
-      height: 120px;
+      height: 82px;
       object-fit: cover;
-      border-radius: 8px;
-      margin-bottom: 8px;
+      border-radius: 7px;
+      margin-bottom: 6px;
       display: block;
       cursor: zoom-in;
+    }
+
+    /* Compact Animation Toast Banner (bottom of map, never blocks view) */
+    .anim-banner {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 600;
+      background: rgba(27, 54, 93, 0.92);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      max-width: 90%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.22);
+      display: none;
+    }
+    .anim-banner.show { display: block; }
+
+    /* Weather Grid */
+    .weather-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .weather-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 12px;
+    }
+    .weather-box .w-city { font-weight: 700; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
+    .weather-box .w-temp { font-size: 17px; font-weight: 800; color: var(--text); margin: 3px 0; }
+    .weather-box .w-sub { font-size: 11px; color: var(--muted); }
+    .weather-links { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* Expense Tracker */
+    .exp-form {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 0.9fr auto;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .exp-form input, .exp-form select {
+      padding: 7px 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      background: #FAF8F5;
+      color: var(--text);
+      min-width: 0;
+    }
+    .exp-add-btn {
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      padding: 0 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .exp-summary {
+      background: var(--surface-soft);
+      border-radius: 10px;
+      padding: 9px 11px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .exp-list { max-height: 180px; overflow-y: auto; }
+    .exp-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 12px;
+      gap: 8px;
+    }
+    .exp-row:last-child { border-bottom: none; }
+    .exp-del {
+      border: none;
+      background: transparent;
+      color: #9CA3AF;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 0 4px;
+    }
+    .exp-del:hover { color: #DC2626; }
+
+    /* Daily Memo Box */
+    .memo-box {
+      margin-top: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 13px;
+    }
+    .memo-box label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    .memo-box textarea {
+      width: 100%;
+      min-height: 62px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-family: inherit;
+      color: var(--text);
+      background: #FAF8F5;
+      resize: vertical;
+      outline: none;
+    }
+    .memo-box textarea:focus { border-color: var(--accent); background: #fff; }
+
+    /* GPS Pulse Marker */
+    .gps-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #2563EB;
+      border: 3px solid #fff;
+      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.28);
     }
 
     .lightbox {
@@ -683,32 +833,32 @@
       z-index: 1;
     }
 
-    /* Floating Map Controls */
+    /* Floating Map Controls (ultra-compact) */
     .map-float-top {
       position: absolute;
-      top: 14px;
-      right: 14px;
+      top: 10px;
+      right: 10px;
       z-index: 500;
       display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: nowrap;
     }
     .map-btn {
       border: 1px solid rgba(0,0,0,0.08);
-      background: rgba(255,255,255,0.94);
+      background: rgba(255,255,255,0.92);
       backdrop-filter: blur(8px);
       color: var(--text);
-      padding: 8px 13px;
-      border-radius: 10px;
-      font-size: 12.5px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       transition: all 0.16s ease;
+      white-space: nowrap;
     }
     .map-btn:hover { background: #fff; transform: translateY(-1px); }
     .map-btn.primary {
@@ -851,9 +1001,11 @@
       <main class="map-wrap">
         <div id="map"></div>
         <div class="map-float-top">
-          <button class="map-btn primary" id="btnPlayRoute">▶ 播放 10 日路线动画</button>
-          <button class="map-btn" id="btnFitBounds">🎯 居中视角</button>
+          <button class="map-btn primary" id="btnPlayRoute">▶ 动画</button>
+          <button class="map-btn" id="btnLocate">📍 定位</button>
+          <button class="map-btn" id="btnFitBounds">🎯 居中</button>
         </div>
+        <div class="anim-banner" id="animBanner"></div>
         <div class="map-legend">
           <span class="leg-item"><span class="leg-dot" style="background:var(--tokyo)"></span>东京</span>
           <span class="leg-item"><span class="leg-dot" style="background:var(--fuji)"></span>富士山</span>
@@ -1175,8 +1327,96 @@
     let activeSpotIndex = -1;
     let map, layerGroup, animTimer = null, animMarker = null;
     let markerRefs = [];
+    let gpsLayer = null;
     let isFujiSwapped = localStorage.getItem("jp2027_fuji_swapped") === "1";
     let mobileMapCollapsed = false;
+    let liveRate = parseFloat(localStorage.getItem("jp2027_rate_v2") || "0.0414");
+    let rateSourceLabel = localStorage.getItem("jp2027_rate_src") || "参考汇率";
+    let weatherCache = null;
+
+    async function fetchLiveExchangeRate(forceNotify = false) {
+      try {
+        const res = await fetch("https://open.er-api.com/v6/latest/JPY");
+        const data = await res.json();
+        if (data && data.rates && data.rates.CNY) {
+          liveRate = Number(data.rates.CNY.toFixed(5));
+          rateSourceLabel = "实时汇率";
+          localStorage.setItem("jp2027_rate_v2", String(liveRate));
+          localStorage.setItem("jp2027_rate_src", "实时汇率");
+          if (currentMode === "toolbox") renderPanel();
+          if (forceNotify) alert(`已更新实时汇率：100 日元 ≈ ${(liveRate * 100).toFixed(2)} 元`);
+        }
+      } catch (e) {
+        if (forceNotify) alert("暂时无法联网获取实时汇率，当前使用离线缓存汇率。");
+      }
+    }
+
+    const WMO_DESC = (code) => {
+      if (code === 0) return "☀️ 晴";
+      if (code <= 3) return "⛅ 多云";
+      if (code <= 48) return "🌫️ 雾";
+      if (code <= 67) return "🌧️ 雨";
+      if (code <= 77) return "❄️ 雪";
+      return "🌦️ 阵雨";
+    };
+
+    async function loadJapanWeather() {
+      if (weatherCache) return weatherCache;
+      const cities = [
+        { name: "东京", lat: 35.6895, lng: 139.6917 },
+        { name: "富士河口湖", lat: 35.4982, lng: 138.7687 },
+        { name: "京都", lat: 35.0116, lng: 135.7681 },
+        { name: "大阪", lat: 34.6937, lng: 135.5023 }
+      ];
+      try {
+        const results = await Promise.all(cities.map(async c => {
+          const u = `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lng}&current_weather=true&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=3`;
+          const r = await fetch(u);
+          const d = await r.json();
+          return {
+            name: c.name,
+            temp: Math.round(d.current_weather.temperature),
+            cond: WMO_DESC(d.current_weather.weathercode),
+            min: Math.round(d.daily.temperature_2m_min[0]),
+            max: Math.round(d.daily.temperature_2m_max[0]),
+            rain: d.daily.precipitation_probability_max[0]
+          };
+        }));
+        weatherCache = results;
+        if (currentMode === "toolbox") renderPanel();
+      } catch (e) {
+        weatherCache = null;
+      }
+      return weatherCache;
+    }
+
+    function locateMe() {
+      if (!navigator.geolocation) {
+        alert("当前浏览器不支持 GPS 定位");
+        return;
+      }
+      const btn = document.getElementById("btnLocate");
+      btn.textContent = "⏳ 定位中";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          btn.textContent = "📍 定位";
+          const { latitude, longitude, accuracy } = pos.coords;
+          if (gpsLayer) map.removeLayer(gpsLayer);
+          gpsLayer = L.layerGroup([
+            L.circle([latitude, longitude], { radius: Math.min(accuracy, 300), color: "#2563EB", fillColor: "#3B82F6", fillOpacity: 0.15, weight: 1 }),
+            L.marker([latitude, longitude], {
+              icon: L.divIcon({ className: "", html: `<div class="gps-dot"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] })
+            }).bindPopup("<strong>📍 你当前所在位置</strong>")
+          ]).addTo(map);
+          map.flyTo([latitude, longitude], 15, { duration: 0.8 });
+        },
+        () => {
+          btn.textContent = "📍 定位";
+          alert("无法获取定位，请确认已在浏览器/微信中允许位置权限。");
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
 
     function syncMobileMapVisibility() {
       const mapWrap = document.querySelector(".map-wrap");
@@ -1395,10 +1635,38 @@
       }
 
       if (currentMode === "toolbox") {
-        const rate = parseFloat(localStorage.getItem("jp2027_rate") || "0.048");
+        const rate = liveRate;
+        const expenses = JSON.parse(localStorage.getItem("jp2027_expenses") || "[]");
+        const totalJpy = expenses.reduce((s, e) => s + Number(e.jpy || 0), 0);
+        const totalCny = totalJpy * rate;
+        const budgetCny = 5000;
+        const budgetPct = Math.min(100, Math.round((totalCny / budgetCny) * 100));
+
+        const weatherHtml = weatherCache
+          ? `<div class="weather-grid">${weatherCache.map(w => `
+              <div class="weather-box">
+                <div class="w-city"><span>${w.name}</span><span>${w.cond}</span></div>
+                <div class="w-temp">${w.temp}°C</div>
+                <div class="w-sub">今日 ${w.min}~${w.max}°C · 降水 ${w.rain}%</div>
+              </div>
+            `).join("")}</div>`
+          : `<p style="font-size:12px;color:var(--muted);margin-bottom:8px;">正在加载日本四城实时天气...</p>`;
+
         container.innerHTML = `
           <div class="section-card">
-            <h3>💴 日元 ↔ 人民币快速换算（离线可用）</h3>
+            <h3>🌤️ 日本四城实时天气 & 富士山能见度</h3>
+            ${weatherHtml}
+            <div class="weather-links">
+              <a class="gmaps-link" href="https://tenki.jp/forecast/3/22/4920/19430/" target="_blank" rel="noopener">☀️ tenki.jp 河口湖预报</a>
+              <a class="gmaps-link" href="https://fuji-san.info/zh-cn/index.html" target="_blank" rel="noopener">🗻 富士山能见度指数</a>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <h3 style="justify-content:space-between;">
+              <span>💴 日元 ↔ 人民币换算</span>
+              <button class="preset-btn" id="btnRefreshRate" style="font-size:11px;padding:3px 8px;">🔄 刷新汇率</button>
+            </h3>
             <div class="calc-grid">
               <div class="calc-field">
                 <label>日元 (JPY ¥)</label>
@@ -1413,8 +1681,40 @@
               ${[500, 1000, 2600, 5000, 10000, 30000].map(v => `<button class="preset-btn" data-jpy="${v}">¥${v.toLocaleString()}</button>`).join("")}
             </div>
             <div class="rate-row">
-              <span>当前汇率（100 日元 ≈ ${(rate * 100).toFixed(2)} 元）</span>
-              <label>1 JPY = <input type="number" step="0.001" id="inpRate" value="${rate}" /> CNY</label>
+              <span>${rateSourceLabel}：100 日元 ≈ <strong>${(rate * 100).toFixed(2)}</strong> 元</span>
+              <label>1 JPY = <input type="number" step="0.0001" id="inpRate" value="${rate}" /> CNY</label>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <h3>💰 双人随手记账（对比 ¥5,000 吃买预算）</h3>
+            <div class="exp-form">
+              <input type="text" id="expTitle" placeholder="项目(如拉面)" />
+              <input type="number" id="expJpy" placeholder="日元金额" inputmode="decimal" />
+              <select id="expCat">
+                <option value="🍜饮食">🍜饮食</option>
+                <option value="🛍️购物">🛍️购物</option>
+                <option value="🚆交通">🚆交通</option>
+                <option value="🎫其他">🎫其他</option>
+              </select>
+              <button class="exp-add-btn" id="btnAddExp">记一笔</button>
+            </div>
+            <div class="exp-summary">
+              <div style="display:flex;justify-content:space-between;">
+                <span>累计：<strong>¥${totalJpy.toLocaleString()}</strong>（约 <strong>¥${totalCny.toFixed(0)}</strong> 元）</span>
+                <span>人均：<strong>¥${(totalCny / 2).toFixed(0)}</strong> 元</span>
+              </div>
+              <div class="progress-wrap"><div class="progress-bar" style="width:${budgetPct}%;background:${budgetPct > 90 ? "#E04F33" : "#2D7A57"}"></div></div>
+            </div>
+            <div class="exp-list">
+              ${expenses.length ? expenses.map((e, idx) => `
+                <div class="exp-row">
+                  <span>${e.cat} <strong>${e.title}</strong></span>
+                  <span>¥${Number(e.jpy).toLocaleString()} <small style="color:#646E78;">(≈¥${(e.jpy * rate).toFixed(1)})</small>
+                    <button class="exp-del" data-del="${idx}" title="删除">×</button>
+                  </span>
+                </div>
+              `).join("") : `<p style="font-size:12px;color:var(--muted);text-align:center;padding:6px 0;">暂无消费记录，吃顿拉面随手记一笔吧～</p>`}
             </div>
           </div>
 
@@ -1433,11 +1733,13 @@
           </div>
         `;
 
+        if (!weatherCache) loadJapanWeather();
+
         const inpJpy = document.getElementById("inpJpy");
         const inpCny = document.getElementById("inpCny");
         const inpRate = document.getElementById("inpRate");
 
-        const getR = () => Math.max(0.001, parseFloat(inpRate.value) || 0.048);
+        const getR = () => Math.max(0.001, parseFloat(inpRate.value) || liveRate);
         inpJpy.addEventListener("input", () => {
           const v = parseFloat(inpJpy.value);
           inpCny.value = isNaN(v) ? "" : (v * getR()).toFixed(1);
@@ -1447,18 +1749,40 @@
           inpJpy.value = isNaN(v) ? "" : Math.round(v / getR());
         });
         inpRate.addEventListener("change", () => {
-          const r = getR();
-          localStorage.setItem("jp2027_rate", String(r));
-          const v = parseFloat(inpJpy.value);
-          if (!isNaN(v)) inpCny.value = (v * r).toFixed(1);
+          liveRate = getR();
+          rateSourceLabel = "自定义汇率";
+          localStorage.setItem("jp2027_rate_v2", String(liveRate));
+          localStorage.setItem("jp2027_rate_src", "自定义汇率");
+          renderPanel();
         });
-        container.querySelectorAll(".preset-btn").forEach(btn => {
+        document.getElementById("btnRefreshRate").addEventListener("click", () => fetchLiveExchangeRate(true));
+        container.querySelectorAll(".preset-btn[data-jpy]").forEach(btn => {
           btn.addEventListener("click", () => {
             const v = Number(btn.dataset.jpy);
             inpJpy.value = v;
             inpCny.value = (v * getR()).toFixed(1);
           });
         });
+
+        document.getElementById("btnAddExp").addEventListener("click", () => {
+          const title = document.getElementById("expTitle").value.trim() || "日常消费";
+          const jpy = parseFloat(document.getElementById("expJpy").value);
+          const cat = document.getElementById("expCat").value;
+          if (isNaN(jpy) || jpy <= 0) return;
+          const list = JSON.parse(localStorage.getItem("jp2027_expenses") || "[]");
+          list.unshift({ title, jpy, cat });
+          localStorage.setItem("jp2027_expenses", JSON.stringify(list));
+          renderPanel();
+        });
+        container.querySelectorAll(".exp-del").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const list = JSON.parse(localStorage.getItem("jp2027_expenses") || "[]");
+            list.splice(Number(btn.dataset.del), 1);
+            localStorage.setItem("jp2027_expenses", JSON.stringify(list));
+            renderPanel();
+          });
+        });
+
         container.querySelectorAll(".jp-card").forEach(card => {
           card.addEventListener("click", () => {
             const p = JP_PHRASES[Number(card.dataset.jpidx)];
@@ -1492,8 +1816,10 @@
                   <span class="poi-title">${s.name}</span>
                   <span class="poi-time">${s.time}</span>
                 </div>
-                <p class="poi-desc">${s.desc}</p>
-                ${s.img ? `<img class="poi-thumb" src="${resolveImg(s.img)}" alt="${s.name}" loading="lazy" onerror="this.style.display='none'" onclick="event.stopPropagation(); openLightboxSpot(${idx})" />` : ""}
+                <div class="poi-main-row">
+                  <p class="poi-desc">${s.desc}</p>
+                  ${s.img ? `<img class="poi-thumb" src="${resolveImg(s.img)}" alt="${s.name}" loading="lazy" onerror="this.style.display='none'" onclick="event.stopPropagation(); openLightboxSpot(${idx})" />` : ""}
+                </div>
                 <div class="poi-actions">
                   <a class="gmaps-link" href="${googleMapsUrl(s)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍 Google Maps 导航</a>
                   ${s.badge ? `<span class="poi-badge">${s.badge}</span>` : ""}
@@ -1516,7 +1842,20 @@
             `).join("")}
           </div>
         ` : ""}
+        ${day.id !== "overview" ? `
+          <div class="memo-box">
+            <label><span>📝 当日随手备忘（自动保存）</span><span style="font-weight:400;color:var(--muted);">车次/房号/寄存柜号</span></label>
+            <textarea id="dayMemo" placeholder="例如：新干线希望号 14:30 8号车厢 12E、寄存柜 B2-048...">${localStorage.getItem("jp2027_memo_" + day.id) || ""}</textarea>
+          </div>
+        ` : ""}
       `;
+
+      const memoEl = document.getElementById("dayMemo");
+      if (memoEl) {
+        memoEl.addEventListener("input", () => {
+          localStorage.setItem("jp2027_memo_" + day.id, memoEl.value);
+        });
+      }
 
       container.querySelectorAll(".poi-card").forEach(card => {
         card.addEventListener("click", () => {
@@ -1657,7 +1996,9 @@
         animMarker = null;
       }
       const btn = document.getElementById("btnPlayRoute");
-      if (btn) btn.textContent = "▶ 播放 10 日路线动画";
+      if (btn) btn.textContent = "▶ 动画";
+      const banner = document.getElementById("animBanner");
+      if (banner) banner.classList.remove("show");
     }
 
     function playOverviewAnimation() {
@@ -1672,13 +2013,15 @@
       document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === "itinerary"));
       renderAll();
 
-      const spots = DAYS[0].spots;
+      const spots = getEffectiveDays()[0].spots;
       const btn = document.getElementById("btnPlayRoute");
-      btn.textContent = "⏹ 停止动画";
+      const banner = document.getElementById("animBanner");
+      btn.textContent = "⏹ 停止";
+      banner.classList.add("show");
 
       let seg = 0;
       let t = 0;
-      const stepsPerSeg = 26;
+      const stepsPerSeg = 24;
       const icons = ["✈️", "✈️", "🚆", "🚌", "🚅", "🦌", "🚆", "🚆", "✈️", "✈️"];
 
       animMarker = L.marker([spots[0].lat, spots[0].lng], {
@@ -1708,20 +2051,20 @@
           iconSize: [28, 28],
           iconAnchor: [14, 14]
         }));
-        if (t === 0 && markerRefs[seg]) {
-          markerRefs[seg].openPopup();
+        if (t === 0) {
+          banner.textContent = `${icons[seg] || "🚅"} ${a.name} → ${b.name}`;
           highlightCard(seg);
         }
         t++;
         if (t > stepsPerSeg) {
           t = 0;
           seg++;
-          if (seg === spots.length - 1 && markerRefs[seg]) {
-            markerRefs[seg].openPopup();
+          if (seg === spots.length - 1) {
+            banner.textContent = `🏠 抵达 ${spots[seg].name}（圆满完成！）`;
             highlightCard(seg);
           }
         }
-      }, 65);
+      }, 60);
     }
 
     function renderAll() {
@@ -1749,6 +2092,7 @@
       });
     });
 
+    document.getElementById("btnLocate").addEventListener("click", locateMe);
     document.getElementById("btnFitBounds").addEventListener("click", fitCurrentBounds);
     document.getElementById("btnPlayRoute").addEventListener("click", playOverviewAnimation);
 
@@ -1797,9 +2141,15 @@
       }
     });
 
+    // 注册 PWA Service Worker 实现离线访问
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
     // 启动
     initMap();
     renderAll();
+    fetchLiveExchangeRate(false);
   </script>
 </body>
 </html>

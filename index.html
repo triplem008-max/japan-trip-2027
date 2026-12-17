@@ -1098,7 +1098,7 @@
         cityName: "富士山 · 河口湖",
         title: "富士山河口湖一日游（看天气可与D3互换）",
         summary: "出发前在 tenki.jp 查富士河口湖町天气、fuji-san.info 查能见度，挑大晴天出发！",
-        transport: "<strong>往返二选一：</strong>① <strong>秋叶原直达高速大巴</strong>（japanbusonline.com 提前7天买，先搜到达站“河口湖”，8点前去/18点左右回）；② <strong>JR 富士回游号</strong>（秋叶原→新宿18分，提前1个月10:00抢票，<strong>只坐 1–3 号车厢</strong>）。",
+        transport: "<strong>已定自行出发（提前1个月抢票！）：</strong>① <strong>首选 JR 富士回游号</strong>（不堵车！<strong>2027/1/6 北京时间 09:00</strong> 准点在 JR东日本官网/KLOOK 抢2/6周六往返票；秋叶原→新宿18分，新宿南口9/10号机取票，<strong>只坐 1–3 号车厢</strong>）；② <strong>兜底方案</strong>：若未抢到，1/30 订 <strong>秋叶原直达河口湖高速大巴</strong>（japanbusonline.com，先搜河口湖，8点前去/17–18点回）。",
         spots: [
           { name: "秋叶原华盛顿酒店出发", time: "07:00 出发", lat: 35.6976, lng: 139.7745, type: "🏨", img: "images/akihabara.png", desc: "坐大巴下楼走几分钟即到乘车点；坐富士回游号则乘 JR 中央·总武线去新宿站南口 9/10 号机取票。", q: "Akihabara Station Tokyo" },
           { name: "河口湖站 & 网红罗森", time: "09:30", lat: 35.4982, lng: 138.7687, type: "1", badge: "备现金", img: "images/kawaguchiko.jpg", desc: "到达河口湖！若租电动自行车约 2,600 日元/天（只收现金，2月极冷注意路面结冰且勿上高速），怕冷可坐周游红线巴士。", q: "Kawaguchiko Station" },
@@ -1291,11 +1291,13 @@
 
     const CHECKLIST_DATA = [
       {
-        group: "⏰ 关键时间节点（设手机闹钟）",
+        group: "⏰ 抢票与关键时间节点（强烈建议导入手机日历！）",
         items: [
           { id: "t1", text: "【现在】取消多余的备用酒店订单，锁定秋叶原华盛顿 + 京都四条乌丸大和 + 大阪梅田埃尔森特" },
           { id: "t2", text: "【现在】给秋叶原华盛顿酒店发消息报备：2/5 晚 23:00 左右办理入住" },
-          { id: "t3", text: "【2027/1/6–8 北京时间09:00】提前1个月抢：富士山富士回游号（如坐大巴则提前7天买）+ 2/8 东海道新干线希望号指定席（smartEX / KLOOK）" },
+          { id: "t3_fuji6", text: "【2027/1/6 周三 北京时间 09:00 准点！】提前1个月抢 2/6（周六）富士山「JR 富士回游号」往返票（JR东日本官网 / KLOOK，周末极抢手，提前15分钟登录！）" },
+          { id: "t3_fuji7", text: "【2027/1/7 周四 北京时间 09:00】备选抢 2/7（周日）富士回游号（或没抢到则 1/30 买秋叶原直达河口湖大巴兜底）" },
+          { id: "t3", text: "【2027/1/8 周五 北京时间 09:00 准点！】提前1个月抢 2/8 东海道新干线「希望号 NOZOMI」指定席（smartEX / KLOOK，选 E 座！）" },
           { id: "t4", text: "【2027/2/2–4】填完 Visit Japan Web 电子入境卡+海关申报，二维码截屏保存" },
           { id: "t5", text: "【2027/2/4】查 tenki.jp 与 fuji-san.info，确定 2/6 和 2/7 哪天大晴天去富士山" }
         ]
@@ -1453,6 +1455,61 @@
       renderAll();
     }
 
+    function downloadTicketICS() {
+      const ics = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//JapanTrip2027//TicketAlerts//CN",
+        "CALSCALE:GREGORIAN",
+        "BEGIN:VEVENT",
+        "UID:fuji-20270106@jptrip2027",
+        "DTSTART:20270106T004500Z",
+        "DTEND:20270106T011500Z",
+        "SUMMARY:⏰ 抢2/6富士山「JR富士回游号」往返票！(北京时间09:00开售)",
+        "DESCRIPTION:提前15分钟登录JR东日本官网或KLOOK，09:00(日本10:00)准点抢2月6日(周六)新宿↔河口湖富士回游号往返票！只买1-3号车厢。",
+        "BEGIN:VALARM",
+        "TRIGGER:-PT10M",
+        "ACTION:DISPLAY",
+        "DESCRIPTION:马上09:00开抢富士回游号！",
+        "END:VALARM",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:fuji-20270107@jptrip2027",
+        "DTSTART:20270107T004500Z",
+        "DTEND:20270107T011500Z",
+        "SUMMARY:⏰ 备选抢2/7富士山「JR富士回游号」往返票(北京时间09:00)",
+        "DESCRIPTION:如2/6未抢到或想多留一天天气备选，09:00准点抢2月7日(周日)富士回游号；兜底方案为1/30订秋叶原直达河口湖高速大巴。",
+        "BEGIN:VALARM",
+        "TRIGGER:-PT10M",
+        "ACTION:DISPLAY",
+        "DESCRIPTION:09:00开抢2/7富士回游号！",
+        "END:VALARM",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:shinkansen-20270108@jptrip2027",
+        "DTSTART:20270108T004500Z",
+        "DTEND:20270108T011500Z",
+        "SUMMARY:⏰ 抢2/8东海道新干线「希望号NOZOMI」东京→京都(北京时间09:00)",
+        "DESCRIPTION:在smartEX(早鸟优惠)或KLOOK订2月8日东京站→京都站希望号普通车指定席，选E座看富士山！",
+        "BEGIN:VALARM",
+        "TRIGGER:-PT10M",
+        "ACTION:DISPLAY",
+        "DESCRIPTION:09:00开抢2/8新干线希望号！",
+        "END:VALARM",
+        "END:VEVENT",
+        "END:VCALENDAR"
+      ].join("\r\n");
+      const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "2027日本抢票闹钟提醒.ics";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
     function initMap() {
       map = L.map("map", {
         zoomControl: false,
@@ -1606,6 +1663,7 @@
               <strong style="color:var(--kyoto);">${pct}%</strong>
             </div>
             <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%"></div></div>
+            <button class="swap-btn" style="margin-top:10px;border-color:var(--tokyo);background:#FFF5F2;color:#C2410C;" onclick="downloadTicketICS()">📅 一键导入手机日历：2027年1月6日–8日 抢票闹钟 (.ics)</button>
           </div>
           ${CHECKLIST_DATA.map(g => `
             <div class="section-card">
